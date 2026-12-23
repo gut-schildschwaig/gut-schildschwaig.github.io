@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f4ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Gut Schildschwaig</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="start" aria-hidden="true">
+  <svg class="start-logo" viewBox="0 0 512 512" width="168" height="168">
+    <defs>
+      <linearGradient id="st-gv" x1="0" y1="290" x2="0" y2="430" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="st-mv" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="url(#st-gv)"/></mask>
+      <linearGradient id="st-gh" x1="360" y1="0" x2="465" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="st-mh" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="url(#st-gh)"/></mask>
+    </defs>
+    <g mask="url(#st-mv)"><g mask="url(#st-mh)" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M124 440 V262 C76 230 96 168 170 152 C232 166 262 214 238 230 C320 207 400 187 470 169"/><path d="M170 152 V126"/>
+    </g></g>
+  </svg>
+  <p class="start-name">Gut Schildschwaig</p>
+</div>
+<div id="karte" aria-label="Karte"></div>
+
+<header class="kopf glas">
+  <h1 id="titel">Gut Schildschwaig</h1><p id="untertitel" aria-live="polite"></p>
+</header>
+
+
+<div class="knoepfe">
+  <button class="rund glas" id="btn-ebenen" type="button" aria-label="Ebenen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></svg></button>
+  <button class="rund glas" id="btn-standort" type="button" aria-label="Standort"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/><circle cx="12" cy="12" r="7"/></svg></button>
+  <button class="rund glas" id="btn-revier" type="button" aria-label="Ganzes Revier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+</div>
+
+<div class="legende glas" id="legende" hidden></div>
+
+<div class="leer glas" id="leer" hidden>
+  <b>Noch keine Karten</b>
+  <span>Sobald die Kartendaten eingespielt sind, erscheinen sie hier.</span>
+</div>
+
+<div class="hinweis glas" id="hinweis" role="status" hidden></div>
+
+<!-- Ebenen -->
+<div class="abdeckung" id="abdeckung" hidden></div>
+<section class="blatt glas" id="blatt-ebenen" aria-label="Ebenen" hidden>
+  <div class="griff" aria-hidden="true"></div>
+  <h2>Ebenen</h2>
+  <div id="block-grund"><p class="rubrik">Grundkarte</p><div class="segment" id="liste-grund"></div></div>
+  <p class="rubrik">Auf der Karte</p>
+  <div id="liste-ebenen" class="liste"></div>
+  <div class="offline" id="offline">
+    <div><b>Offline</b><span id="offline-text">Karte für unterwegs aufs Gerät laden</span></div>
+    <button type="button" class="knopf" id="btn-offline">Laden</button>
+  </div>
+  <p class="fuss" id="version"></p>
+  <div id="quellen"></div>
+  <p class="fuss">Symbol nach einem Foto von Ricardalovesmonuments, <a href="https://commons.wikimedia.org/wiki/File:Gutshof_Schildschwaig_1.jpg" target="_blank" rel="noopener">Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
+</section>
+
+<!-- Info beim Antippen -->
+<section class="blatt glas" id="blatt-info" aria-label="Info" hidden>
+  <div class="griff" aria-hidden="true"></div>
+  <div id="info-inhalt"></div>
+</section>
+
+<!-- Widmung (einmal) -->
+<div class="widmung" id="widmung" hidden>
+  <div class="widmung-karte glas">
+    <p id="widmung-text"></p>
+    <button type="button" class="knopf" id="btn-widmung">Zur Karte</button>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="js/offline.js"></script>
+<script src="js/buendel.js"></script>
+<script src="js/zugang.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
