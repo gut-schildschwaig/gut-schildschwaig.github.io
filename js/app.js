@@ -1,0 +1,300 @@
+/**
+ * Revierkarte: Karte, Ebenen, Standort, Legende, Info beim Antippen, Widmung.
+ * Speicher-Schlüssel nur mit Präfix RK.PREFIX + ':' (siehe README, Trennung).
+ */
+(function () {
+  var P = RK.PREFIX + ':';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  function lies(k, d) { try { var v = localStorage.getItem(P + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function schreib(k, v) { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) {} }
+
+  var A = RK.ausschnitt, gebiet = L.latLngBounds([[A[1], A[0]], [A[3], A[2]]]);
+  var map = L.map('karte', { zoomControl: false, attributionControl: false, minZoom: RK.zoom.min, maxZoom: RK.zoom.max,
+    zoomSnap: 0.25, wheelPxPerZoomLevel: 90, maxBounds: gebiet.pad(0.5), maxBoundsViscosity: 0.85,
+    renderer: L.canvas({ tolerance: 8, padding: 0.5 }) });
+  map.fitBounds(gebiet, { padding: [20, 20] });
+  L.control.scale({ position: 'bottomright', metric: true, imperial: false, maxWidth: 90 }).addTo(map);
+
+  var wahl = lies('ebenen', {});                       // { ebenenId: true/false, grund: 'relief' }
+  var grundLayer = null, vorhanden = {}, grenzeBounds = null;
+  var teilLayer = [];                                  // je Ebene: Liste der Leaflet-Layer ihrer Teile
+
+  /* ---------- Titel & Quellen ---------- */
+  document.title = RK.titel;
+  $('version').textContent = RK.titel + ' · ' + RK.VERSION;
+  $('quellen').innerHTML = (RK.quellen || []).map(function (q) { return '<p class="fuss">' + q + '</p>'; }).join('');
+
+  /* ---------- Grundkarte ---------- */
+  function aktuelleGrund() { return RK.grundkarten.filter(function (x) { return x.id === wahl.grund; })[0] || RK.grundkarten[0]; }
+  function zeigeGrund(id) {
+    wahl.grund = id; var g = aktuelleGrund();
+    if (grundLayer) map.removeLayer(grundLayer);
+    grundLayer = new Buendel.Ebene(g.buendel, { maxNativeZoom: g.maxNativ, maxZoom: RK.zoom.max, keepBuffer: 4, zIndex: 1, bounds: gebiet }).addTo(map);
+    wahl.grund = g.id; schreib('ebenen', wahl);
+    legende(); kartenName();
+  }
+
+  /* ---------- Ebenen ---------- */
+  function an(e) { return e.fest || (wahl[e.id] != null ? wahl[e.id] : !!e.an); }
+  function deckkraft(e) { var d = lies('deckkraft', {}); return d[e.id] != null ? d[e.id] : (e.deckkraft == null ? 1 : e.deckkraft); }
+  var zahl = function (v, st) { return Number(v).toLocaleString('de-DE', { maximumFractionDigits: st == null ? 1 : st }); };
+
+  function info(teil, f) {
+    var p = f.properties || {}, k = teil.klassen && teil.klassen.werte[p[teil.klassen.feld]];
+    var zeilen = (k ? '<dt>Klasse</dt><dd>' + esc(k.name) + '</dd>' : '') + (teil.felder || []).filter(function (x) { return p[x[0]] !== '' && p[x[0]] != null; })
+      .map(function (x) { var v = p[x[0]]; return '<dt>' + esc(x[1]) + '</dt><dd>' + esc(typeof v === 'number' ? zahl(v, x[3]) : v) + (x[2] ? ' ' + esc(x[2]) : '') + '</dd>'; }).join('');
+    $('info-inhalt').innerHTML = '<h3>' + esc(p.name || teil.name || '') + '</h3>' + (zeilen ? '<dl>' + zeilen + '</dl>' : '') +
+      (teil.hinweis ? '<p class="info-hinweis">' + esc(teil.hinweis) + '</p>' : '');
+    oeffne('blatt-info');
+  }
+
+  // Linien werden beim Herauszoomen feiner (Übersicht bleibt ruhig), ab Zoom 16 volle Breite
+  function faktor() { return Math.max(0.4, Math.min(1, 0.4 + (map.getZoom() - 13) * 0.2)); }
+  function stilFuer(teil, f) {
+    var k = teil.klassen && f && f.properties ? teil.klassen.werte[f.properties[teil.klassen.feld]] : null;
+    var st = Object.assign({ lineCap: 'round', lineJoin: 'round' }, teil.stil, k ? { color: k.color, weight: k.weight } : null);
+    if (!teil.fest) st.weight = st.weight * faktor();
+    return st;
+  }
+  map.on('zoomend', function () {
+    RK.ebenen.forEach(function (e) { e.teile.forEach(function (t) {
+      if (t.typ === 'vektor' && !t.fest && t._layer) t._layer.setStyle(function (f) { return stilFuer(t, f); });
+    }); });
+  });
+
+  var rasterZ = 2;
+  RK.ebenen.slice().reverse().forEach(function (e) {      // von unten nach oben anlegen
+    var idx = RK.ebenen.indexOf(e); teilLayer[idx] = [];
+    e.teile.slice().reverse().forEach(function (t) {
+      if (t.typ === 'raster') {
+        teilLayer[idx].push(new Buendel.Ebene(t.buendel, { maxNativeZoom: t.maxNativ, maxZoom: RK.zoom.max, opacity: deckkraft(e), keepBuffer: 4, zIndex: rasterZ++, bounds: gebiet }));
+        vorhanden[e.id] = true;
+      }
+    });
+  });
+
+  async function ladeTeil(e, t) {
+    try {
+      var r = await fetch(t.datei); if (!r.ok) throw 0;
+      var gj = await r.json(); if (!(gj.features && gj.features.length)) throw 0;
+      // Saum zuerst anlegen: Leaflet stapelt Gruppen in Anlege-Reihenfolge, der Saum muss unter der Linie liegen
+      var saum = t.saum ? L.geoJSON(gj, { style: function () { return t.saum; }, interactive: false }) : null;
+      var lay = L.geoJSON(gj, {
+        style: function (f) { return stilFuer(t, f); },
+        onEachFeature: function (f, layer) {
+          if (t.fest) return;
+          layer.on('click', function (ev) { L.DomEvent.stopPropagation(ev); info(t, f); });
+        },
+        interactive: !t.fest
+      });
+      if (saum) lay = L.featureGroup([saum, lay]);
+      t._layer = lay; vorhanden[e.id] = true;
+      if (e.id === 'grenze') grenzeBounds = lay.getBounds();
+    } catch (err) { t._layer = null; }
+  }
+  function ladeAlle() {
+    var jobs = [];
+    RK.ebenen.forEach(function (e) { e.teile.forEach(function (t) { if (t.typ === 'vektor') jobs.push(ladeTeil(e, t)); }); });
+    return Promise.all(jobs).then(function () {
+      RK.ebenen.forEach(function (e, idx) {
+        e.teile.slice().reverse().forEach(function (t) { if (t._layer) teilLayer[idx].push(t._layer); });
+      });
+    });
+  }
+
+  function anwenden() {
+    RK.ebenen.forEach(function (e, idx) {
+      var soll = vorhanden[e.id] && an(e);
+      teilLayer[idx].forEach(function (l) {
+        if (soll && !map.hasLayer(l)) l.addTo(map);
+        if (!soll && map.hasLayer(l)) map.removeLayer(l);
+      });
+    });
+    // Vektoren: unterste Ebene zuerst nach vorn, oberste zuletzt
+    for (var i = RK.ebenen.length - 1; i >= 0; i--) {
+      teilLayer[i].forEach(function (l) { if (map.hasLayer(l) && l.bringToFront) l.bringToFront(); });
+    }
+    legende();
+    kartenName();
+  }
+
+  /* Unterzeile im Titel: welche Karte gerade vorliegt */
+  function kartenName() {
+    var e = RK.ebenen.filter(function (x) { return x.titel && vorhanden[x.id] && an(x); })[0];
+    var g = aktuelleGrund();
+    var name = e ? e.name : (g.untertitel || g.name);
+    var el = $('untertitel');
+    if (el.textContent === name) return;
+    el.style.opacity = 0;
+    setTimeout(function () { el.textContent = name; el.style.opacity = 1; }, el.textContent ? 200 : 0);
+  }
+
+  function stufen(farben) {
+    var n = farben.length;
+    return 'linear-gradient(90deg,' + farben.map(function (f, i) { return f + ' ' + (i / n * 100).toFixed(2) + '% ' + ((i + 1) / n * 100).toFixed(2) + '%'; }).join(',') + ')';
+  }
+  function legende() {
+    var e = RK.ebenen.filter(function (x) { return x.legende && vorhanden[x.id] && an(x); })[0];
+    var lg = e ? e.legende : aktuelleGrund().legende;
+    var el = $('legende');
+    if (!lg) { el.hidden = true; return; }
+    el.innerHTML = '<b>' + esc(lg.titel) + '</b><div class="verlauf" style="background:' + stufen(lg.farben) + '"></div>' +
+      '<div class="skala">' + lg.skala.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>';
+    el.hidden = false;
+  }
+
+  /* ---------- Ebenen-Blatt ---------- */
+  function probe(e) {
+    if (e.legende) return '<span class="probe"><span style="width:26px;height:10px;border-radius:3px;background:' + stufen(e.legende.farben) + '"></span></span>';
+    var st = e.probe || (e.teile[0] && e.teile[0].stil) || {};
+    return '<span class="probe"><svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true"><path d="M2 5h22" stroke="' + st.color + '" stroke-width="3" stroke-linecap="round"' + (st.dashArray ? ' stroke-dasharray="' + st.dashArray + '"' : '') + '/></svg></span>';
+  }
+
+  function ebenenListe() {
+    $('block-grund').hidden = RK.grundkarten.length < 2;
+    $('liste-grund').innerHTML = RK.grundkarten.map(function (g) {
+      return '<button type="button" data-grund="' + g.id + '" class="' + (aktuelleGrund().id === g.id ? 'an' : '') + '">' + esc(g.name) + '</button>';
+    }).join('');
+    $('liste-ebenen').innerHTML = RK.ebenen.filter(function (e) { return !e.fest && vorhanden[e.id]; }).map(function (e) {
+      var html = '<label class="zeile"><span class="name">' + probe(e) + esc(e.name) + '</span>' +
+        '<input type="checkbox" class="schalter" data-id="' + e.id + '"' + (an(e) ? ' checked' : '') + '></label>';
+      if (e.deckkraft != null) {
+        var p = Math.round(deckkraft(e) * 100);
+        html += '<div class="regler"><span>Deckkraft</span><input type="range" min="20" max="100" step="5" value="' + p + '" data-regler="' + e.id + '" aria-label="Deckkraft ' + esc(e.name) + '"><span>' + p + ' %</span></div>';
+      }
+      return html;
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('#liste-ebenen .schalter'), function (inp) {
+      inp.onchange = function () { wahl[inp.dataset.id] = inp.checked; schreib('ebenen', wahl); anwenden(); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#liste-ebenen [data-regler]'), function (inp) {
+      inp.oninput = function () {
+        var v = Number(inp.value) / 100, d = lies('deckkraft', {}), id = inp.dataset.regler;
+        d[id] = v; schreib('deckkraft', d);
+        var idx = RK.ebenen.findIndex(function (x) { return x.id === id; });
+        teilLayer[idx].forEach(function (l) { if (l.setOpacity) l.setOpacity(v); });
+        inp.nextElementSibling.textContent = inp.value + ' %';
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#liste-grund button'), function (btn) {
+      btn.onclick = function () {
+        zeigeGrund(btn.dataset.grund);
+        Array.prototype.forEach.call(document.querySelectorAll('#liste-grund button'), function (b) { b.classList.toggle('an', b === btn); });
+      };
+    });
+    offlineText();
+  }
+
+  var offen = null;
+  function oeffne(id) {
+    if (offen && offen !== id) $(offen).classList.remove('an'), $(offen).hidden = true;
+    offen = id;
+    var b = $(id), a = $('abdeckung');
+    b.hidden = false; a.hidden = false;
+    requestAnimationFrame(function () { b.classList.add('an'); a.classList.add('an'); });
+  }
+  function schliesse() {
+    if (!offen) return;
+    var b = $(offen), a = $('abdeckung');
+    b.classList.remove('an'); a.classList.remove('an');
+    setTimeout(function () { b.hidden = true; a.hidden = true; }, 320);
+    offen = null;
+  }
+  $('abdeckung').onclick = schliesse;
+  // Blatt nach unten ziehen = schließen
+  ['blatt-ebenen', 'blatt-info'].forEach(function (id) {
+    var b = $(id), y0 = null;
+    b.addEventListener('touchstart', function (e) { if (b.scrollTop <= 0) y0 = e.touches[0].clientY; }, { passive: true });
+    b.addEventListener('touchmove', function (e) { if (y0 == null) return; var d = e.touches[0].clientY - y0; if (d > 0) b.style.transform = 'translateY(' + d + 'px)'; }, { passive: true });
+    b.addEventListener('touchend', function (e) {
+      if (y0 == null) return; var d = (e.changedTouches[0].clientY - y0); y0 = null; b.style.transform = '';
+      if (d > 80) schliesse();
+    });
+  });
+
+  /* Vollbild: ein Tipp auf die Karte blendet Titel und Legende aus, noch ein Tipp holt sie zurück.
+     Doppeltipp (Zoomen) zählt nicht. */
+  var tippUhr = null;
+  map.on('click', function () {
+    clearTimeout(tippUhr);
+    tippUhr = setTimeout(function () { document.body.classList.toggle('vollbild'); }, 280);
+  });
+  map.on('dblclick', function () { clearTimeout(tippUhr); });
+
+  $('btn-ebenen').onclick = function () { ebenenListe(); oeffne('blatt-ebenen'); };
+  $('btn-revier').onclick = function () { map.flyToBounds(grenzeBounds || gebiet, { padding: [40, 40], duration: 0.6 }); };
+
+  /* ---------- Standort ---------- */
+  var standort = null, folgen = false;
+  $('btn-standort').onclick = function () {
+    if (!navigator.geolocation) return hinweis('Standort ist auf diesem Gerät nicht verfügbar.');
+    folgen = true; $('btn-standort').classList.add('aktiv');
+    if (standort) map.flyTo(standort.getLatLng(), Math.max(map.getZoom(), 15), { duration: 0.6 });
+  };
+  if (navigator.geolocation) {
+    navigator.geolocation.watchPosition(function (p) {
+      var ll = [p.coords.latitude, p.coords.longitude];
+      if (!standort) standort = L.marker(ll, { interactive: false, icon: L.divIcon({ className: '', html: '<div class="standort"></div>', iconSize: [18, 18] }) }).addTo(map);
+      else standort.setLatLng(ll);
+      if (folgen) { map.flyTo(ll, Math.max(map.getZoom(), 15), { duration: 0.6 }); folgen = false; }
+    }, function () { if (folgen) hinweis('Standort nicht freigegeben.'); folgen = false; $('btn-standort').classList.remove('aktiv'); },
+    { enableHighAccuracy: true, maximumAge: 10000 });
+  }
+
+  /* ---------- Hinweis ---------- */
+  var hTimer = null;
+  function hinweis(text) {
+    var el = $('hinweis'); el.textContent = text; el.hidden = false;
+    clearTimeout(hTimer); hTimer = setTimeout(function () { el.hidden = true; }, 3200);
+  }
+
+  /* ---------- Offline ---------- */
+  function offlineText() {
+    var s = Offline.stand();
+    $('offline-text').textContent = s ? 'Gespeichert am ' + new Date(s.am).toLocaleDateString('de-DE') : 'Karte für unterwegs aufs Gerät laden';
+    $('btn-offline').textContent = s ? 'Neu laden' : 'Laden';
+  }
+  $('btn-offline').onclick = async function () {
+    var b = $('btn-offline'); b.disabled = true;
+    try {
+      await Offline.laden(function (f, g) { $('offline-text').textContent = 'Lädt … ' + Math.round(f / g * 100) + ' %'; });
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+      offlineText(); hinweis('Karte ist jetzt offline verfügbar.');
+    } catch (e) { $('offline-text').textContent = 'Noch keine Kartendaten zum Speichern.'; }
+    b.disabled = false;
+  };
+
+  /* ---------- Widmung ---------- */
+  if (RK.widmung && !lies('widmungGesehen', false)) {
+    $('widmung-text').textContent = RK.widmung;
+    $('widmung').hidden = false;
+    $('btn-widmung').onclick = function () { $('widmung').hidden = true; schreib('widmungGesehen', true); };
+  }
+
+  /* ---------- Start ---------- */
+  zeigeGrund(wahl.grund);
+  ladeAlle().then(function () {
+    anwenden();
+    if (grenzeBounds) map.fitBounds(grenzeBounds, { padding: [24, 24], animate: false });
+    $('leer').hidden = RK.ebenen.some(function (e) { return vorhanden[e.id]; });
+  });
+
+  /* ---------- Ladebild ausblenden (mind. 1,2 s sichtbar) ---------- */
+  (function () {
+    var el = $('start'); if (!el) return;
+    var t0 = Date.now();
+    function weg() {
+      setTimeout(function () {
+        el.classList.add('weg');
+        setTimeout(function () { el.remove(); }, 800);
+      }, Math.max(0, 1200 - (Date.now() - t0)));
+    }
+    if (document.readyState === 'complete') weg(); else window.addEventListener('load', weg);
+  })();
+
+  /* ---------- Service Worker (nur eigener Ordner) ---------- */
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {});
+  }
+})();
