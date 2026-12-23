@@ -138,3 +138,9 @@ body.vollbild .legende,body.vollbild .leaflet-control-scale{opacity:0;pointer-ev
 #zugang.wackeln .zugang-form{animation:wackeln .4s ease;}
 @keyframes wackeln{20%{transform:translateX(-8px);}40%{transform:translateX(7px);}60%{transform:translateX(-5px);}80%{transform:translateX(3px);}}
 html.gesperrt #start{display:none;}
+
+/* Wie eine echte App: Seite nicht zoomen (Doppeltipp, zwei Finger), nichts markieren, kein Lupen-/Kopiermenü.
+   Die Karte zoomt selbst. Eingabefelder bleiben auswählbar (Passwort). */
+html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
