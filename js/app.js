@@ -11,9 +11,12 @@
 
   var A = RK.ausschnitt, gebiet = L.latLngBounds([[A[1], A[0]], [A[3], A[2]]]);
   var map = L.map('karte', { zoomControl: false, attributionControl: false, minZoom: RK.zoom.min, maxZoom: RK.zoom.max,
-    zoomSnap: 0.25, wheelPxPerZoomLevel: 90, maxBounds: gebiet.pad(0.5), maxBoundsViscosity: 0.85,
+    zoomSnap: 0.25, wheelPxPerZoomLevel: 45, wheelDebounceTime: 10, bounceAtZoomLimits: false, maxBounds: gebiet.pad(0.5), maxBoundsViscosity: 0.85,
     renderer: L.canvas({ tolerance: 8, padding: 0.5 }) });
   map.fitBounds(gebiet, { padding: [20, 20] });
+  RKZoom.touchpad(map);
+  // Safari (iPhone und Mac): Seite selbst nie mit zwei Fingern zoomen — nur die Karte zoomt
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
   L.control.scale({ position: 'bottomright', metric: true, imperial: false, maxWidth: 90 }).addTo(map);
 
   var wahl = lies('ebenen', {});                       // { ebenenId: true/false, grund: 'relief' }
