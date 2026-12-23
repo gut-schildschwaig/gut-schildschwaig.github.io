@@ -7,9 +7,9 @@
  * - Löscht NUR eigene Caches (Präfix „rk-“). Fremde Apps derselben Adresse bleiben unberührt.
  */
 var PREFIX = 'rk-';
-var CACHE = PREFIX + 'app-v9';
+var CACHE = PREFIX + 'app-v11';
 var KARTE = PREFIX + 'karte-v3';
-var APP = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'css/app.css', 'js/app.js', 'js/offline.js', 'js/buendel.js', 'js/zugang.js',
+var APP = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'css/app.css', 'js/app.js', 'js/offline.js', 'js/buendel.js', 'js/zugang.js', 'js/zoom.js',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'icons/icon.svg',
   'fonts/cormorant-600-latin.woff2', 'fonts/cormorant-600-latin-ext.woff2', 'fonts/cormorant-500i-latin.woff2', 'fonts/cormorant-500i-latin-ext.woff2',
   'fonts/inter-latin.woff2', 'fonts/inter-latin-ext.woff2', 'icons/icon-180.png', 'icons/icon-512.png'];
