@@ -4,7 +4,7 @@
  * Fehlende Dateien blendet die App aus (z. B. Rückegassen, bis sie geliefert werden).
  */
 var RK = {
-  VERSION: '0.3.2',
+  VERSION: '0.3.4',
   PREFIX: 'rk',                     // alle Caches „rk-…“, alle Speicher-Schlüssel „rk:…“ — nie ändern
 
   titel: 'Gut Schildschwaig',
@@ -24,6 +24,7 @@ var RK = {
   ],
 
   // Grundkarten: genau eine ist sichtbar
+  startGrund: 'orthofoto',            // Grundkarte beim ersten Öffnen
   grundkarten: [
     { id: 'relief', name: 'Relief', buendel: 'daten/relief/', maxNativ: 18,
       legende: { titel: 'Höhe', farben: ['#c2d6ae', '#d3dfb0', '#e2dea6', '#e5d197', '#dfc189', '#d4b07e', '#cba481', '#cdab97', '#dccbc2'],
@@ -39,11 +40,11 @@ var RK = {
         saum: { color: '#ffffff', weight: 6, opacity: 0.9, fill: false },
         stil: { color: '#d7191c', weight: 3, fill: false } }
     ] },
-    { id: 'rueckegassen', name: 'Rückegassen', an: true, teile: [
+    { id: 'rueckegassen', name: 'Rückegassen', an: false, teile: [
       { typ: 'vektor', datei: 'daten/vektor/rueckegassen.geojson', name: 'Rückegasse',
         stil: { color: '#7a5230', weight: 2, dashArray: '5 4' } }
     ] },
-    { id: 'infrastruktur', name: 'Infrastruktur', an: true,
+    { id: 'infrastruktur', name: 'Infrastruktur', an: false,
       probe: { color: '#404040' }, teile: [
       { typ: 'vektor', datei: 'daten/vektor/stromleitungen.geojson', name: 'Stromleitung',
         stil: { color: '#6a1b9a', weight: 2, dashArray: '4 3' }, felder: [['laenge_m', 'Länge', 'm', 0]] },
@@ -52,7 +53,7 @@ var RK = {
       { typ: 'vektor', datei: 'daten/vektor/verkehrsflaechen.geojson', name: 'Verkehrsfläche',
         stil: { color: '#7a7a7a', weight: 0.8, fillColor: '#d9d9d9', fillOpacity: 0.9 }, felder: [['art', 'Art'], ['bez', 'Bezeichnung'], ['name', 'Name']] }
     ] },
-    { id: 'wasser', name: 'Wasser', an: true,
+    { id: 'wasser', name: 'Wasser', an: false,
       probe: { color: '#3182bd' }, teile: [
       { typ: 'vektor', datei: 'daten/vektor/fliesswege.geojson', name: 'Fließweg',
         stil: { color: '#3182bd', weight: 2 },
@@ -69,6 +70,7 @@ var RK = {
       { typ: 'raster', buendel: 'daten/kronenhoehe/', maxNativ: 18 }
     ], legende: { titel: 'Kronenhöhe 2021',
       farben: ['#ebe6ef', '#ffff73', '#f2d600', '#f0b400', '#b4f0a0', '#4ce600', '#38a800', '#ffbebe', '#ff7f7f', '#e60000', '#bee8ff', '#00c5ff', '#2600ff', '#b2b2b2', '#828282', '#000000'],
-      skala: ['1', '24', '45 m'] } }
+      // 16 Klassen à 3 m (0–3 … 42–45, letzte ≥ 45): Marken an der Klassengrenze, Verlauf reicht bis 48
+      bis: 48, marken: [[0, '0'], [15, '15'], [30, '30'], [45, '45']], einheit: 'm' } }
   ]
 };

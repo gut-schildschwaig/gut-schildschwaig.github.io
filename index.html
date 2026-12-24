@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="css/app.css">
+<script>if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1))document.documentElement.classList.add('ios')</script>
 </head>
 <body>
 <div id="start" aria-hidden="true">
@@ -34,6 +35,7 @@
 
 <header class="kopf glas">
   <h1 id="titel">Gut Schildschwaig</h1><p id="untertitel" aria-live="polite"></p>
+  <div class="legende" id="legende" hidden></div>
 </header>
 
 
@@ -43,7 +45,6 @@
   <button class="rund glas" id="btn-vollbild" type="button" aria-label="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="voll-an" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="voll-aus" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
 </div>
 
-<div class="legende glas" id="legende" hidden></div>
 
 <div class="leer glas" id="leer" hidden>
   <b>Noch keine Karten</b>
