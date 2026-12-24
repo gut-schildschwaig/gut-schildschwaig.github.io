@@ -19,7 +19,7 @@
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
   L.control.scale({ position: 'bottomright', metric: true, imperial: false, maxWidth: 90 }).addTo(map);
 
-  var wahl = lies('ebenen', {});                       // { ebenenId: true/false, grund: 'relief' }
+  var wahl = lies('wahl', {});   // { ebenenId: true/false, grund: 'orthofoto' } — Schlüssel 'wahl' seit 0.3.3 (Start = Luftbild ohne Ebenen)
   var grundLayer = null, vorhanden = {}, grenzeBounds = null;
   var teilLayer = [];                                  // je Ebene: Liste der Leaflet-Layer ihrer Teile
 
@@ -29,12 +29,12 @@
   $('quellen').innerHTML = (RK.quellen || []).map(function (q) { return '<p class="fuss">' + q + '</p>'; }).join('');
 
   /* ---------- Grundkarte ---------- */
-  function aktuelleGrund() { return RK.grundkarten.filter(function (x) { return x.id === wahl.grund; })[0] || RK.grundkarten[0]; }
+  function aktuelleGrund() { return RK.grundkarten.filter(function (x) { return x.id === (wahl.grund || RK.startGrund); })[0] || RK.grundkarten[0]; }
   function zeigeGrund(id) {
     wahl.grund = id; var g = aktuelleGrund();
     if (grundLayer) map.removeLayer(grundLayer);
     grundLayer = new Buendel.Ebene(g.buendel, { maxNativeZoom: g.maxNativ, maxZoom: RK.zoom.max, keepBuffer: 4, zIndex: 1, bounds: gebiet }).addTo(map);
-    wahl.grund = g.id; schreib('ebenen', wahl);
+    wahl.grund = g.id; schreib('wahl', wahl);
     legende(); kartenName();
   }
 
@@ -141,10 +141,15 @@
     var e = RK.ebenen.filter(function (x) { return x.legende && vorhanden[x.id] && an(x); })[0];
     var lg = e ? e.legende : aktuelleGrund().legende;
     var el = $('legende');
-    if (!lg) { el.hidden = true; return; }
-    el.innerHTML = '<b>' + esc(lg.titel) + '</b><div class="verlauf" style="background:' + stufen(lg.farben) + '"></div>' +
-      '<div class="skala">' + lg.skala.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>';
-    el.hidden = false;
+    if (!lg) { el.hidden = true; el.parentNode.classList.remove('mit-legende'); return; }
+    var skala = lg.marken
+      ? '<div class="skala marken">' + lg.marken.map(function (m) {
+          var letzte = m === lg.marken[lg.marken.length - 1];
+          return '<span style="left:' + (100 * m[0] / lg.bis) + '%">' + esc(m[1]) +
+            (letzte && lg.einheit ? '<em>' + esc(lg.einheit) + '</em>' : '') + '</span>'; }).join('') + '</div>'
+      : '<div class="skala">' + lg.skala.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>';
+    el.innerHTML = '<div class="verlauf" style="background:' + stufen(lg.farben) + '"></div>' + skala;
+    el.hidden = false; el.parentNode.classList.add('mit-legende');
   }
 
   /* ---------- Ebenen-Blatt ---------- */
@@ -169,7 +174,7 @@
       return html;
     }).join('');
     Array.prototype.forEach.call(document.querySelectorAll('#liste-ebenen .schalter'), function (inp) {
-      inp.onchange = function () { wahl[inp.dataset.id] = inp.checked; schreib('ebenen', wahl); anwenden(); };
+      inp.onchange = function () { wahl[inp.dataset.id] = inp.checked; schreib('wahl', wahl); anwenden(); };
     });
     Array.prototype.forEach.call(document.querySelectorAll('#liste-ebenen [data-regler]'), function (inp) {
       inp.oninput = function () {
