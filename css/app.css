@@ -158,3 +158,7 @@ input, textarea, select { -webkit-user-select: text; user-select: text; -webkit-
 /* iPhone-App vom Home-Bildschirm: iOS gibt unten die volle Höhe nur, wenn die Seite länger als der Bildschirm ist —
    sonst bleibt unten ein schwarzes Band (gleiche Lösung wie in Seona Eko, nur auf iPhone/iPad). */
 html.ios, html.ios body{height:auto;min-height:calc(100vh + env(safe-area-inset-top,0px) + 1px);}
+
+/* Hervorhebung des angetippten Objekts: blendet weich ein */
+.markierung{animation:mark-ein .3s ease-out both;}
+@keyframes mark-ein{from{opacity:0}}
