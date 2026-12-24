@@ -1,10 +1,10 @@
 /**
  * Einzige Stelle für Inhalte: Titel, Widmung, Karten, Ebenen, Quellen.
- * Grundlage: Kartenpaket quellen/kartenpaket_2026-12-23 (layer.json). Daten baut werkzeuge/daten_aufbauen.py.
+ * Grundlage: Kartenpaket quellen/kartenpaket_2026-12-24 (layer.json). Daten baut werkzeuge/daten_aufbauen.py.
  * Fehlende Dateien blendet die App aus (z. B. Rückegassen, bis sie geliefert werden).
  */
 var RK = {
-  VERSION: '0.3.6',
+  VERSION: '0.4.1',
   PREFIX: 'rk',                     // alle Caches „rk-…“, alle Speicher-Schlüssel „rk:…“ — nie ändern
 
   titel: 'Gut Schildschwaig',
@@ -42,7 +42,10 @@ var RK = {
     ] },
     { id: 'rueckegassen', name: 'Rückegassen', an: false, teile: [
       { typ: 'vektor', datei: 'daten/vektor/rueckegassen.geojson', name: 'Rückegasse',
-        stil: { color: '#7a5230', weight: 2, dashArray: '5 4' } }
+        // Farbe und Breite stufenlos nach w (0 = unsicher … 1 = deutlich), dunkler Saum je ganzer Gasse
+        verlauf: { feld: 'w', farben: [[0, '#ffffb2'], [0.25, '#fecc5c'], [0.5, '#fd8d3c'], [0.75, '#f03b20'], [1, '#a50021']], breite: [1.5, 3] },
+        saum: { color: '#3a1a10', weight: 4, opacity: 0.9, fill: false },
+        hinweis: 'Aus dem Geländemodell 2021 abgeleitet, im Gelände nicht geprüft. Hellgelb = unsicher, dunkelrot = deutlich.' }
     ] },
     { id: 'infrastruktur', name: 'Infrastruktur', an: false,
       probe: { color: '#404040' }, teile: [

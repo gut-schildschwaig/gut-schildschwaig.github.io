@@ -33,7 +33,7 @@
 </div>
 <div id="karte" aria-label="Karte"></div>
 
-<header class="kopf glas">
+<header class="kopf glas" id="kopf">
   <h1 id="titel">Gut Schildschwaig</h1><p id="untertitel" aria-live="polite"></p>
   <div class="legende" id="legende" hidden></div>
 </header>
@@ -65,6 +65,10 @@
     <div><b>Offline</b><span id="offline-text">Karte für unterwegs aufs Gerät laden</span></div>
     <button type="button" class="knopf" id="btn-offline">Laden</button>
   </div>
+  <div class="anordnung">
+    <span id="anordnung-text">Titel und Knöpfe lange drücken, dann verschieben.</span>
+    <button type="button" class="leise" id="btn-anordnung" hidden>Zurücksetzen</button>
+  </div>
   <p class="fuss" id="version"></p>
   <div id="quellen"></div>
   <p class="fuss">Symbol nach einem Foto von Ricardalovesmonuments, <a href="https://commons.wikimedia.org/wiki/File:Gutshof_Schildschwaig_1.jpg" target="_blank" rel="noopener">Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
@@ -90,6 +94,7 @@
 <script src="js/buendel.js"></script>
 <script src="js/zugang.js"></script>
 <script src="js/zoom.js"></script>
+<script src="js/anordnen.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
