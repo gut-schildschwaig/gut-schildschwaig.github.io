@@ -45,10 +45,17 @@ button{font:inherit;color:inherit;}
 .rund.aktiv{color:var(--akzent);}
 .rund{color:var(--tinte);}
 
-.legende{position:fixed;z-index:500;left:12px;bottom:calc(var(--unten) + 14px);border-radius:14px;padding:10px 12px;font-size:12px;}
-.legende b{display:block;font-weight:600;margin-bottom:6px;}
-.legende .verlauf{width:150px;height:8px;border-radius:4px;}
+/* Legende sitzt im Titelkasten oben (Untertitel nennt die Karte, darunter der Farbverlauf) */
+.kopf.mit-legende{width:min(320px, calc(100% - 92px));box-sizing:border-box;}
+.legende{margin-top:9px;font-size:12px;}
+.legende .verlauf{width:100%;height:9px;border-radius:4px;}
 .legende .skala{display:flex;justify-content:space-between;color:var(--tinte-2);margin-top:4px;}
+.legende .skala.marken{position:relative;display:block;height:19px;margin-top:0;}
+.legende .skala.marken span{position:absolute;top:0;padding-top:6px;transform:translateX(-50%);white-space:nowrap;}
+.legende .skala.marken span::before{content:'';position:absolute;top:0;left:50%;width:1px;height:4px;background:currentColor;opacity:.6;}
+.legende .skala.marken span:first-child{transform:none;}
+.legende .skala.marken span:first-child::before{left:0;}
+.legende .skala.marken em{position:absolute;left:100%;top:6px;padding-left:3px;font-style:normal;}
 
 .leer{position:fixed;z-index:400;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:18px;padding:18px 22px;text-align:center;max-width:300px;}
 .leer b{display:block;font:600 24px var(--titel);margin-bottom:4px;}
@@ -123,7 +130,7 @@ body.vollbild .kopf{opacity:0;transform:translateY(-8px);pointer-events:none;}
 #btn-vollbild .voll-aus{display:none}
 body.vollbild #btn-vollbild .voll-an{display:none}
 body.vollbild #btn-vollbild .voll-aus{display:inline}
-body.vollbild .legende,body.vollbild .leaflet-control-scale{opacity:0;pointer-events:none;}
+body.vollbild .leaflet-control-scale{opacity:0;pointer-events:none;}
 .info-hinweis{margin:12px 0 0;font-size:13px;line-height:1.5;color:var(--tinte-2);}
 #quellen .fuss{margin-top:4px;font-size:11px;line-height:1.5;}
 #quellen .fuss a{color:inherit;}
@@ -147,3 +154,7 @@ html.gesperrt #start{display:none;}
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, select { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+
+/* iPhone-App vom Home-Bildschirm: iOS gibt unten die volle Höhe nur, wenn die Seite länger als der Bildschirm ist —
+   sonst bleibt unten ein schwarzes Band (gleiche Lösung wie in Seona Eko, nur auf iPhone/iPad). */
+html.ios, html.ios body{height:auto;min-height:calc(100vh + env(safe-area-inset-top,0px) + 1px);}
