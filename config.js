@@ -4,7 +4,7 @@
  * Fehlende Dateien blendet die App aus (z. B. Rückegassen, bis sie geliefert werden).
  */
 var RK = {
-  VERSION: '0.3.5',
+  VERSION: '0.3.6',
   PREFIX: 'rk',                     // alle Caches „rk-…“, alle Speicher-Schlüssel „rk:…“ — nie ändern
 
   titel: 'Gut Schildschwaig',
