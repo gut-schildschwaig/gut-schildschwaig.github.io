@@ -221,12 +221,13 @@
   var tippUhr = null;
   map.on('click', function () {
     clearTimeout(tippUhr);
-    tippUhr = setTimeout(function () { document.body.classList.toggle('vollbild'); }, 280);
+    tippUhr = setTimeout(vollbild, 280);
   });
   map.on('dblclick', function () { clearTimeout(tippUhr); });
 
   $('btn-ebenen').onclick = function () { ebenenListe(); oeffne('blatt-ebenen'); };
-  $('btn-revier').onclick = function () { map.flyToBounds(grenzeBounds || gebiet, { padding: [40, 40], duration: 0.6 }); };
+  function vollbild() { var an = document.body.classList.toggle('vollbild'); $('btn-vollbild').classList.toggle('aktiv', an); }
+  $('btn-vollbild').onclick = vollbild;
 
   /* ---------- Standort ---------- */
   var standort = null, folgen = false;
