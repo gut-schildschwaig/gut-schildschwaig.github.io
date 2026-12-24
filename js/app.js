@@ -13,7 +13,14 @@
   var map = L.map('karte', { zoomControl: false, attributionControl: false, minZoom: RK.zoom.min, maxZoom: RK.zoom.max,
     zoomSnap: 0.25, wheelPxPerZoomLevel: 45, wheelDebounceTime: 10, bounceAtZoomLimits: false, maxBounds: gebiet.pad(0.5), maxBoundsViscosity: 0.85,
     renderer: L.canvas({ tolerance: 8, padding: 0.5 }) });
-  map.fitBounds(gebiet, { padding: [20, 20] });
+  /* Start: gerade so weit hineingezoomt, dass die Karte den ganzen Bildschirm bedeckt (kein heller Rand),
+     mittig auf dem Revier und nie über den Kartenrand hinaus. */
+  function startAnsicht(mitte) {
+    var z = map.getBoundsZoom(gebiet, true);
+    map.setView(mitte || gebiet.getCenter(), z, { animate: false });
+    map.panInsideBounds(gebiet, { animate: false });
+  }
+  startAnsicht();
   RKZoom.touchpad(map);
   // Safari (iPhone und Mac): Seite selbst nie mit zwei Fingern zoomen — nur die Karte zoomt
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
@@ -49,8 +56,24 @@
       .map(function (x) { var v = p[x[0]]; return '<dt>' + esc(x[1]) + '</dt><dd>' + esc(typeof v === 'number' ? zahl(v, x[3]) : v) + (x[2] ? ' ' + esc(x[2]) : '') + '</dd>'; }).join('');
     $('info-inhalt').innerHTML = '<h3>' + esc(p.name || teil.name || '') + '</h3>' + (zeilen ? '<dl>' + zeilen + '</dl>' : '') +
       (teil.hinweis ? '<p class="info-hinweis">' + esc(teil.hinweis) + '</p>' : '');
+    markiere(f);
     oeffne('blatt-info');
   }
+
+  /* Angetipptes Objekt hervorheben (Weg, Haus, Bach …): heller Saum + Linie in der Akzentfarbe, Flächen leicht getönt.
+     Eigene SVG-Ebene über allem, damit sie weich einblenden kann; verschwindet mit dem Info-Blatt. */
+  var markierung = null, markRenderer = L.svg({ padding: 0.5 });
+  function akzent() { return getComputedStyle(document.documentElement).getPropertyValue('--akzent').trim() || '#8a2f1d'; }
+  function markiere(f) {
+    entmarkiere();
+    var farbe = akzent(), flaeche = /Polygon/.test(f.geometry && f.geometry.type);
+    var saum = L.geoJSON(f, { renderer: markRenderer, interactive: false,
+      style: function () { return { color: '#fffefa', weight: 11, opacity: 0.75, fill: false, lineCap: 'round', lineJoin: 'round', className: 'markierung' }; } });
+    var linie = L.geoJSON(f, { renderer: markRenderer, interactive: false,
+      style: function () { return { color: farbe, weight: 4, opacity: 1, fill: flaeche, fillColor: farbe, fillOpacity: 0.3, lineCap: 'round', lineJoin: 'round', className: 'markierung' }; } });
+    markierung = L.featureGroup([saum, linie]).addTo(map);
+  }
+  function entmarkiere() { if (markierung) { map.removeLayer(markierung); markierung = null; } }
 
   // Linien werden beim Herauszoomen feiner (Übersicht bleibt ruhig), ab Zoom 16 volle Breite
   function faktor() { return Math.max(0.4, Math.min(1, 0.4 + (map.getZoom() - 13) * 0.2)); }
@@ -207,6 +230,7 @@
     var b = $(offen), a = $('abdeckung');
     b.classList.remove('an'); a.classList.remove('an');
     setTimeout(function () { b.hidden = true; a.hidden = true; }, 320);
+    if (offen === 'blatt-info') entmarkiere();
     offen = null;
   }
   $('abdeckung').onclick = schliesse;
@@ -285,7 +309,7 @@
   zeigeGrund(wahl.grund);
   ladeAlle().then(function () {
     anwenden();
-    if (grenzeBounds) map.fitBounds(grenzeBounds, { padding: [24, 24], animate: false });
+    if (grenzeBounds) startAnsicht(grenzeBounds.getCenter());
     $('leer').hidden = RK.ebenen.some(function (e) { return vorhanden[e.id]; });
   });
 
