@@ -3,7 +3,7 @@
  * Fasst nur Caches mit dem eigenen Präfix an.
  */
 var Offline = (function () {
-  var CACHE_KARTE = RK.PREFIX + '-karte-v3';
+  var CACHE_KARTE = RK.PREFIX + '-karte-v4';
   var SCHLUESSEL = RK.PREFIX + ':offline';
 
   function stand() {

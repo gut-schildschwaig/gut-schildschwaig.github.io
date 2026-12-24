@@ -50,13 +50,27 @@
   function deckkraft(e) { var d = lies('deckkraft', {}); return d[e.id] != null ? d[e.id] : (e.deckkraft == null ? 1 : e.deckkraft); }
   var zahl = function (v, st) { return Number(v).toLocaleString('de-DE', { maximumFractionDigits: st == null ? 1 : st }); };
 
+  function laenge(g) {
+    var m = 0, linien = g.type === 'LineString' ? [g.coordinates] : g.coordinates;
+    linien.forEach(function (c) { for (var i = 1; i < c.length; i++) m += L.latLng(c[i - 1][1], c[i - 1][0]).distanceTo(L.latLng(c[i][1], c[i][0])); });
+    return m;
+  }
   function info(teil, f) {
     var p = f.properties || {}, k = teil.klassen && teil.klassen.werte[p[teil.klassen.feld]];
-    var zeilen = (k ? '<dt>Klasse</dt><dd>' + esc(k.name) + '</dd>' : '') + (teil.felder || []).filter(function (x) { return p[x[0]] !== '' && p[x[0]] != null; })
+    var extra = '', eigen = null;
+    if (teil.verlauf) {                     // Rückegasse: ganze Gasse zeigen, nicht nur das angetippte Stück
+      var gz = teil._gassen && teil._gassen[p.g];
+      var w = gz ? gz.properties.w : p[teil.verlauf.feld];
+      eigen = { saum: '#2a140c', farbe: '#ffffff' };
+      extra = '<dt>Spur</dt><dd>' + (w < 0.35 ? 'unsicher' : w < 0.7 ? 'wahrscheinlich' : 'deutlich') + '</dd>' +
+        '<dt>Herkunft</dt><dd>' + (p.q === 'H' ? 'von Hand nachgezogen' : 'berechnet') + '</dd>';
+      if (gz) { f = gz; extra += '<dt>Länge</dt><dd>' + zahl(Math.round(laenge(f.geometry) / 10) * 10, 0) + ' m</dd>'; }
+    }
+    var zeilen = extra + (k ? '<dt>Klasse</dt><dd>' + esc(k.name) + '</dd>' : '') + (teil.felder || []).filter(function (x) { return p[x[0]] !== '' && p[x[0]] != null; })
       .map(function (x) { var v = p[x[0]]; return '<dt>' + esc(x[1]) + '</dt><dd>' + esc(typeof v === 'number' ? zahl(v, x[3]) : v) + (x[2] ? ' ' + esc(x[2]) : '') + '</dd>'; }).join('');
     $('info-inhalt').innerHTML = '<h3>' + esc(p.name || teil.name || '') + '</h3>' + (zeilen ? '<dl>' + zeilen + '</dl>' : '') +
       (teil.hinweis ? '<p class="info-hinweis">' + esc(teil.hinweis) + '</p>' : '');
-    markiere(f);
+    markiere(f, eigen);
     oeffne('blatt-info');
   }
 
@@ -64,11 +78,12 @@
      Eigene SVG-Ebene über allem, damit sie weich einblenden kann; verschwindet mit dem Info-Blatt. */
   var markierung = null, markRenderer = L.svg({ padding: 0.5 });
   function akzent() { return getComputedStyle(document.documentElement).getPropertyValue('--akzent').trim() || '#8a2f1d'; }
-  function markiere(f) {
+  function markiere(f, eigen) {
     entmarkiere();
-    var farbe = akzent(), flaeche = /Polygon/.test(f.geometry && f.geometry.type);
+    // eigen: {saum, farbe} für Ebenen, deren Farben der Akzentfarbe zu ähnlich sind (Rückegassen: rot)
+    var farbe = eigen ? eigen.farbe : akzent(), flaeche = /Polygon/.test(f.geometry && f.geometry.type);
     var saum = L.geoJSON(f, { renderer: markRenderer, interactive: false,
-      style: function () { return { color: '#fffefa', weight: 11, opacity: 0.75, fill: false, lineCap: 'round', lineJoin: 'round', className: 'markierung' }; } });
+      style: function () { return { color: eigen ? eigen.saum : '#fffefa', weight: 11, opacity: eigen ? 0.9 : 0.75, fill: false, lineCap: 'round', lineJoin: 'round', className: 'markierung' }; } });
     var linie = L.geoJSON(f, { renderer: markRenderer, interactive: false,
       style: function () { return { color: farbe, weight: 4, opacity: 1, fill: flaeche, fillColor: farbe, fillOpacity: 0.3, lineCap: 'round', lineJoin: 'round', className: 'markierung' }; } });
     markierung = L.featureGroup([saum, linie]).addTo(map);
@@ -77,7 +92,18 @@
 
   // Linien werden beim Herauszoomen feiner (Übersicht bleibt ruhig), ab Zoom 16 volle Breite
   function faktor() { return Math.max(0.4, Math.min(1, 0.4 + (map.getZoom() - 13) * 0.2)); }
+  function mische(stopps, w) {               // Farbverlauf [[wert, '#rrggbb'], …] an Stelle w
+    for (var i = 1; i < stopps.length && w > stopps[i][0]; i++);
+    var a = stopps[Math.max(0, i - 1)], b = stopps[Math.min(i, stopps.length - 1)];
+    var t = b[0] === a[0] ? 0 : Math.max(0, Math.min(1, (w - a[0]) / (b[0] - a[0])));
+    var h = function (c, j) { return parseInt(c.substr(1 + 2 * j, 2), 16); };
+    return '#' + [0, 1, 2].map(function (j) { return ('0' + Math.round(h(a[1], j) + (h(b[1], j) - h(a[1], j)) * t).toString(16)).slice(-2); }).join('');
+  }
   function stilFuer(teil, f) {
+    if (teil.verlauf) {
+      var v = teil.verlauf, w = f && f.properties ? +f.properties[v.feld] || 0 : 1;
+      return { color: mische(v.farben, w), weight: (v.breite[0] + (v.breite[1] - v.breite[0]) * w) * faktor(), opacity: 1, lineCap: 'round', lineJoin: 'round' };
+    }
     var k = teil.klassen && f && f.properties ? teil.klassen.werte[f.properties[teil.klassen.feld]] : null;
     var st = Object.assign({ lineCap: 'round', lineJoin: 'round' }, teil.stil, k ? { color: k.color, weight: k.weight } : null);
     if (!teil.fest) st.weight = st.weight * faktor();
@@ -85,7 +111,8 @@
   }
   map.on('zoomend', function () {
     RK.ebenen.forEach(function (e) { e.teile.forEach(function (t) {
-      if (t.typ === 'vektor' && !t.fest && t._layer) t._layer.setStyle(function (f) { return stilFuer(t, f); });
+      if (t.typ === 'vektor' && !t.fest && t._linien) t._linien.setStyle(function (f) { return stilFuer(t, f); });
+      if (t._saum && !t.fest) t._saum.setStyle(saumStil(t));
     }); });
   });
 
@@ -100,12 +127,30 @@
     });
   });
 
+  function saumStil(t) {
+    var st = Object.assign({ lineCap: 'round', lineJoin: 'round' }, t.saum);
+    if (!t.fest) st.weight = st.weight * faktor();
+    return st;
+  }
   async function ladeTeil(e, t) {
     try {
       var r = await fetch(t.datei); if (!r.ok) throw 0;
       var gj = await r.json(); if (!(gj.features && gj.features.length)) throw 0;
       // Saum zuerst anlegen: Leaflet stapelt Gruppen in Anlege-Reihenfolge, der Saum muss unter der Linie liegen
-      var saum = t.saum ? L.geoJSON(gj, { style: function () { return t.saum; }, interactive: false }) : null;
+      var saumDaten = gj;
+      if (t.verlauf) {                      // Stücke einer Gasse zusammenfassen: ein Saum je Gasse, ganze Gasse beim Antippen
+        var gr = {}, ws = {};               // ws: längengewichtete Spur je Gasse
+        gj.features.forEach(function (f) {
+          var g = f.properties.g, m = laenge(f.geometry);
+          (gr[g] = gr[g] || []).push(f.geometry.coordinates);
+          ws[g] = ws[g] || [0, 0]; ws[g][0] += m * f.properties[t.verlauf.feld]; ws[g][1] += m;
+        });
+        t._gassen = {};
+        saumDaten = { type: 'FeatureCollection', features: Object.keys(gr).map(function (g) {
+          return (t._gassen[g] = { type: 'Feature', properties: { g: +g, w: ws[g][1] ? ws[g][0] / ws[g][1] : 0 }, geometry: { type: 'MultiLineString', coordinates: gr[g] } });
+        }) };
+      }
+      var saum = t.saum ? L.geoJSON(saumDaten, { style: function () { return saumStil(t); }, interactive: false }) : null;
       var lay = L.geoJSON(gj, {
         style: function (f) { return stilFuer(t, f); },
         onEachFeature: function (f, layer) {
@@ -114,6 +159,7 @@
         },
         interactive: !t.fest
       });
+      t._linien = lay; t._saum = saum;
       if (saum) lay = L.featureGroup([saum, lay]);
       t._layer = lay; vorhanden[e.id] = true;
       if (e.id === 'grenze') grenzeBounds = lay.getBounds();
@@ -164,7 +210,7 @@
     var e = RK.ebenen.filter(function (x) { return x.legende && vorhanden[x.id] && an(x); })[0];
     var lg = e ? e.legende : aktuelleGrund().legende;
     var el = $('legende');
-    if (!lg) { el.hidden = true; el.parentNode.classList.remove('mit-legende'); return; }
+    if (!lg) { el.hidden = true; el.parentNode.classList.remove('mit-legende'); if (window.RKAnordnen) RKAnordnen.anwenden(); return; }
     var skala = lg.marken
       ? '<div class="skala marken">' + lg.marken.map(function (m) {
           var letzte = m === lg.marken[lg.marken.length - 1];
@@ -173,11 +219,15 @@
       : '<div class="skala">' + lg.skala.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>';
     el.innerHTML = '<div class="verlauf" style="background:' + stufen(lg.farben) + '"></div>' + skala;
     el.hidden = false; el.parentNode.classList.add('mit-legende');
+    if (window.RKAnordnen) RKAnordnen.anwenden();
   }
 
   /* ---------- Ebenen-Blatt ---------- */
   function probe(e) {
     if (e.legende) return '<span class="probe"><span style="width:26px;height:10px;border-radius:3px;background:' + stufen(e.legende.farben) + '"></span></span>';
+    var vl = e.teile[0] && e.teile[0].verlauf;
+    if (vl) return '<span class="probe"><span style="width:26px;height:5px;border-radius:3px;background:linear-gradient(90deg,' +
+      vl.farben.map(function (s) { return s[1] + ' ' + (s[0] * 100) + '%'; }).join(',') + ');box-shadow:0 0 0 1px ' + e.teile[0].saum.color + '"></span></span>';
     var st = e.probe || (e.teile[0] && e.teile[0].stil) || {};
     return '<span class="probe"><svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true"><path d="M2 5h22" stroke="' + st.color + '" stroke-width="3" stroke-linecap="round"' + (st.dashArray ? ' stroke-dasharray="' + st.dashArray + '"' : '') + '/></svg></span>';
   }
@@ -255,6 +305,16 @@
   map.on('dblclick', function () { clearTimeout(tippUhr); });
 
   $('btn-ebenen').onclick = function () { ebenenListe(); oeffne('blatt-ebenen'); };
+
+  /* Titel und Knöpfe frei verschieben (lange drücken) */
+  function anordnungZeile() {
+    var v = RKAnordnen.verschoben();
+    $('btn-anordnung').hidden = !v;
+    $('anordnung-text').textContent = v ? 'Eigene Anordnung' : 'Titel und Knöpfe lange drücken, dann verschieben.';
+  }
+  RKAnordnen.starten(['kopf', 'btn-ebenen', 'btn-standort', 'btn-vollbild']);
+  RKAnordnen.beiAenderung(anordnungZeile); anordnungZeile();
+  $('btn-anordnung').onclick = function () { RKAnordnen.zuruecksetzen(); };
   function vollbild() { var an = document.body.classList.toggle('vollbild'); $('btn-vollbild').classList.toggle('aktiv', an); }
   $('btn-vollbild').onclick = vollbild;
 
