@@ -125,6 +125,10 @@ button{font:inherit;color:inherit;}
 @media (prefers-reduced-motion: reduce){.start-logo,.start-name{animation:none;}#start{transition:none;}}
 
 /* Vollbild der Karte: Titel, Legende und Maßstab treten zurück */
+.verschoben{position:fixed !important;right:auto !important;bottom:auto !important;margin:0 !important;z-index:550;}
+.hebt{transform:scale(1.07) !important;box-shadow:0 14px 34px rgba(0,0,0,.30) !important;transition:transform .18s ease,box-shadow .18s ease !important;z-index:650;}
+.anordnung{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 2px 4px;font-size:13px;color:var(--tinte-2);}
+.leise{background:none;border:none;padding:6px 0;font:inherit;font-weight:600;color:var(--akzent);cursor:pointer;}
 .kopf,.legende,.leaflet-control-scale{transition:opacity .35s ease,transform .35s ease;}
 body.vollbild .kopf{opacity:0;transform:translateY(-8px);pointer-events:none;}
 #btn-vollbild .voll-aus{display:none}
